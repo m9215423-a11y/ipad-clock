@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="常駐看板">
+  <title>iPad Mini 橫向常駐資訊看板</title>
+  <style>
+    /* 基礎重設與純黑防烙印樣式（相容舊版 iPadOS / Safari） */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Heiti TC", "Noto Sans TC", "Helvetica Neue", Arial, sans-serif;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 防烙印微幅位移容器 */
+    .viewport {
+      width: 100%;
+      height: 100%;
+      padding: 32px 40px;
+      transition: transform 1.8s ease-in-out;
+      -webkit-transition: -webkit-transform 1.8s ease-in-out;
+    }
+
+    /* 橫向雙欄主版面（4:3 1024x768 最佳化） */
+    .landscape-grid {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: stretch;
+      gap: 36px;
+    }
+
+    /* 左欄：24 小時制大時鐘 + 日期與星期 */
+    .left-pane {
+      flex: 1.28;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      padding-right: 16px;
+      border-right: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .date-line {
+      font-size: 32px;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.9);
+      margin-bottom: 18px;
+    }
+
+    .clock-row {
+      display: flex;
+      align-items: baseline;
+      line-height: 1;
+    }
+
+    .clock-hm {
+      font-size: 164px;
+      font-weight: 200;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      -moz-font-feature-settings: "tnum";
+      -webkit-font-feature-settings: "tnum";
+      font-feature-settings: "tnum";
+    }
+
+    .clock-sec {
+      font-size: 56px;
+      font-weight: 300;
+      color: rgba(255, 255, 255, 0.58);
+      margin-left: 16px;
+      width: 84px;
+      text-align: left;
+      font-variant-numeric: tabular-nums;
+      -moz-font-feature-settings: "tnum";
+      -webkit-font-feature-settings: "tnum";
+      font-feature-settings: "tnum";
+    }
+
+    .left-meta {
+      margin-top: 26px;
+      font-size: 18px;
+      color: rgba(255, 255, 255, 0.52);
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background-color: #4cd964;
+      margin-right: 7px;
+      vertical-align: middle;
+    }
+
+    .status-dot.offline {
+      background-color: #ff9500;
+    }
+
+    .status-dot.error {
+      background-color: #ff3b30;
+    }
+
+    /* 右欄：垂直堆疊室外天氣與空氣品質 */
+    .right-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .info-card {
+      flex: 1;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 22px;
+      padding: 24px 28px;
+      background-color: #000000;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 17px;
+      color: rgba(255, 255, 255, 0.62);
+    }
+
+    .weather-body {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .weather-left {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .weather-icon {
+      width: 72px;
+      height: 72px;
+      flex-shrink: 0;
+    }
+
+    .temp-value {
+      font-size: 74px;
+      font-weight: 300;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .weather-right {
+      text-align: right;
+    }
+
+    .weather-desc {
+      font-size: 30px;
+      font-weight: 500;
+      line-height: 1.2;
+    }
+
+    .weather-sub {
+      font-size: 16px;
+      color: rgba(255, 255, 255, 0.62);
+      margin-top: 6px;
+    }
+
+    .aqi-body {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .aqi-main {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+    }
+
+    .aqi-label {
+      font-size: 46px;
+      font-weight: 600;
+      line-height: 1.1;
+    }
+
+    .aqi-num {
+      font-size: 22px;
+      color: rgba(255, 255, 255, 0.72);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .aqi-badge {
+      font-size: 18px;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      font-size: 16px;
+      color: rgba(255, 255, 255, 0.62);
+    }
+
+    /* 右下角低亮度設定按鈕 */
+    .settings-btn {
+      position: fixed;
+      right: 12px;
+      bottom: 12px;
+      width: 46px;
+      height: 46px;
+      border-radius: 23px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background-color: rgba(0, 0, 0, 0.9);
+      color: rgba(255, 255, 255, 0.34);
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 20;
+    }
+
+    .settings-btn:active {
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.7);
+    }
+
+    /* 設定視窗 */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(0, 0, 0, 0.88);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 540px;
+      background-color: #0b0b0b;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 18px;
+      padding: 24px;
+      color: #ffffff;
+      max-height: 90vh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .modal-title {
+      font-size: 21px;
+      font-weight: 600;
+      margin: 0 0 18px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .form-row {
+      margin-bottom: 14px;
+    }
+
+    .form-row label {
+      display: block;
+      font-size: 14px;
+      color: rgba(255, 255, 255, 0.75);
+      margin-bottom: 6px;
+    }
+
+    .form-grid-2 {
+      display: flex;
+      gap: 12px;
+    }
+
+    .form-grid-2 .form-row {
+      flex: 1;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background-color: #000000;
+      color: #ffffff;
+      font-size: 16px;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      font-size: 15px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .btn {
+      padding: 11px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background-color: #141414;
+      color: #ffffff;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    .btn.primary {
+      background-color: #ffffff;
+      color: #000000;
+      border-color: #ffffff;
+      font-weight: 600;
+    }
+
+    .modal-msg {
+      margin-top: 12px;
+      font-size: 14px;
+      color: rgba(255, 255, 255, 0.76);
+      min-height: 20px;
+    }
+
+    /* 較小或直向螢幕的退路調整 */
+    @media (max-width: 900px) and (orientation: portrait) {
+      .landscape-grid {
+        flex-direction: column;
+        gap: 20px;
+      }
+      .left-pane {
+        border-right: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+        padding-right: 0;
+        padding-bottom: 20px;
+      }
+      .clock-hm {
+        font-size: 116px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport" class="viewport">
+    <div class="landscape-grid">
+      <!-- 左欄：日期、星期、24 小時制時間 -->
+      <section class="left-pane" aria-label="時間與日期">
+        <div id="dateText" class="date-line">載入日期中...</div>
+        <div class="clock-row">
+          <div id="clockHM" class="clock-hm">--:--</div>
+          <div id="clockSec" class="clock-sec">--</div>
+        </div>
+        <div class="left-meta">
+          <span><span id="statusDot" class="status-dot"></span><span id="locationLabel">台中市北屯區</span></span>
+          <span id="lastUpdateText">上次更新：--:--</span>
+        </div>
+      </section>
+
+      <!-- 右欄：室外天氣與空氣品質 -->
+      <section class="right-pane" aria-label="室外天氣與空氣品質">
+        <!-- 室外天氣卡片 -->
+        <article class="info-card">
+          <div class="card-header">
+            <span>室外天氣</span>
+            <span>Open-Meteo</span>
+          </div>
+          <div class="weather-body">
+            <div class="weather-left">
+              <svg id="weatherIcon" class="weather-icon" viewBox="0 0 64 64" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="32" cy="32" r="12"></circle>
+              </svg>
+              <div id="tempValue" class="temp-value">--°</div>
+            </div>
+            <div class="weather-right">
+              <div id="weatherDesc" class="weather-desc">讀取中</div>
+              <div id="weatherSub" class="weather-sub">體感 --° · 濕度 --%</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 空氣品質卡片 -->
+        <article class="info-card">
+          <div class="card-header">
+            <span>空氣品質</span>
+            <span>美國 AQI 指標</span>
+          </div>
+          <div class="aqi-body">
+            <div class="aqi-main">
+              <div id="aqiLabel" class="aqi-label">讀取中</div>
+              <div id="aqiNum" class="aqi-num">AQI --</div>
+            </div>
+            <div id="aqiBadge" class="aqi-badge">--</div>
+          </div>
+          <div class="card-footer">
+            <span id="pm25Text">PM2.5：-- µg/m³</span>
+            <span id="pm10Text">PM10：-- µg/m³</span>
+          </div>
+        </article>
+      </section>
+    </div>
+  </div>
+
+  <!-- 設定按鈕 -->
+  <button id="settingsBtn" class="settings-btn" type="button" aria-label="開啟設定">⚙</button>
+
+  <!-- 繁體中文設定視窗 -->
+  <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-title">
+        <span id="modalTitle">看板設定</span>
+        <button id="closeModalBtn" class="btn" type="button">關閉</button>
+      </div>
+
+      <div class="form-row">
+        <label for="cityNameInput">地點名稱</label>
+        <input id="cityNameInput" type="text" placeholder="例如：台中市北屯區">
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-row">
+          <label for="latInput">緯度</label>
+          <input id="latInput" type="number" step="0.0001" placeholder="24.1826">
+        </div>
+        <div class="form-row">
+          <label for="lonInput">經度</label>
+          <input id="lonInput" type="number" step="0.0001" placeholder="120.7003">
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-row">
+          <label for="unitSelect">溫度單位</label>
+          <select id="unitSelect">
+            <option value="C">攝氏 (°C)</option>
+            <option value="F">華氏 (°F)</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="refreshIntervalSelect">更新頻率</label>
+          <select id="refreshIntervalSelect">
+            <option value="10">每 10 分鐘</option>
+            <option value="15">每 15 分鐘</option>
+            <option value="30">每 30 分鐘</option>
+            <option value="60">每 60 分鐘</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-row">
+          <label for="secondsSelect">秒數顯示</label>
+          <select id="secondsSelect">
+            <option value="1">顯示秒數（HH:MM:SS）</option>
+            <option value="0">僅顯示時與分（HH:MM）</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="pixelShiftSelect">防烙印位移</label>
+          <select id="pixelShiftSelect">
+            <option value="1">啟用（每 3 分鐘微幅位移）</option>
+            <option value="0">關閉</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="geoBtn" class="btn" type="button">使用目前定位</button>
+        <button id="refreshBtn" class="btn" type="button">立即更新</button>
+        <button id="saveBtn" class="btn primary" type="button">儲存設定</button>
+      </div>
+
+      <div id="modalMsg" class="modal-msg"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var STORAGE_KEY = "ipad_kiosk_landscape_v1";
+      var SHIFT_INTERVAL_MS = 3 * 60 * 1000;
+
+      /* 預設地點：台中市北屯區 */
+      var DEFAULT_CONFIG = {
+        name: "台中市北屯區",
+        lat: 24.1826,
+        lon: 120.7003,
+        unit: "C",
+        refreshMinutes: 15,
+        showSeconds: true,
+        pixelShift: true
+      };
+
+      var WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+
+      var config = loadConfig();
+      var shiftStep = 0;
+      var fetchTimer = null;
+      var shiftTimer = null;
+
+      /* 取得畫面元素 */
+      var elViewport = document.getElementById("viewport");
+      var elDateText = document.getElementById("dateText");
+      var elClockHM = document.getElementById("clockHM");
+      var elClockSec = document.getElementById("clockSec");
+      var elLocationLabel = document.getElementById("locationLabel");
+      var elLastUpdateText = document.getElementById("lastUpdateText");
+      var elStatusDot = document.getElementById("statusDot");
+
+      var elWeatherIcon = document.getElementById("weatherIcon");
+      var elTempValue = document.getElementById("tempValue");
+      var elWeatherDesc = document.getElementById("weatherDesc");
+      var elWeatherSub = document.getElementById("weatherSub");
+
+      var elAqiLabel = document.getElementById("aqiLabel");
+      var elAqiNum = document.getElementById("aqiNum");
+      var elAqiBadge = document.getElementById("aqiBadge");
+      var elPm25Text = document.getElementById("pm25Text");
+      var elPm10Text = document.getElementById("pm10Text");
+
+      var elSettingsBtn = document.getElementById("settingsBtn");
+      var elSettingsModal = document.getElementById("settingsModal");
+      var elCloseModalBtn = document.getElementById("closeModalBtn");
+      var elCityNameInput = document.getElementById("cityNameInput");
+      var elLatInput = document.getElementById("latInput");
+      var elLonInput = document.getElementById("lonInput");
+      var elUnitSelect = document.getElementById("unitSelect");
+      var elRefreshIntervalSelect = document.getElementById("refreshIntervalSelect");
+      var elSecondsSelect = document.getElementById("secondsSelect");
+      var elPixelShiftSelect = document.getElementById("pixelShiftSelect");
+      var elGeoBtn = document.getElementById("geoBtn");
+      var elRefreshBtn = document.getElementById("refreshBtn");
+      var elSaveBtn = document.getElementById("saveBtn");
+      var elModalMsg = document.getElementById("modalMsg");
+
+      function pad2(n) {
+        return n < 10 ? "0" + n : String(n);
+      }
+
+      function cloneDefaults() {
+        return {
+          name: DEFAULT_CONFIG.name,
+          lat: DEFAULT_CONFIG.lat,
+          lon: DEFAULT_CONFIG.lon,
+          unit: DEFAULT_CONFIG.unit,
+          refreshMinutes: DEFAULT_CONFIG.refreshMinutes,
+          showSeconds: DEFAULT_CONFIG.showSeconds,
+          pixelShift: DEFAULT_CONFIG.pixelShift
+        };
+      }
+
+      /* 讀取本機儲存設定 */
+      function loadConfig() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return cloneDefaults();
+          var parsed = JSON.parse(raw);
+          var interval = parseInt(parsed.refreshMinutes, 10);
+          if ([10, 15, 30, 60].indexOf(interval) === -1) {
+            interval = DEFAULT_CONFIG.refreshMinutes;
+          }
+          return {
+            name: parsed.name || DEFAULT_CONFIG.name,
+            lat: typeof parsed.lat === "number" && !isNaN(parsed.lat) ? parsed.lat : DEFAULT_CONFIG.lat,
+            lon: typeof parsed.lon === "number" && !isNaN(parsed.lon) ? parsed.lon : DEFAULT_CONFIG.lon,
+            unit: parsed.unit === "F" ? "F" : "C",
+            refreshMinutes: interval,
+            showSeconds: parsed.showSeconds !== false,
+            pixelShift: parsed.pixelShift !== false
+          };
+        } catch (e) {
+          return cloneDefaults();
+        }
+      }
+
+      /* 儲存設定至 localStorage */
+      function saveConfig() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+        } catch (e) {
+          // 隱私瀏覽或儲存受限時略過
+        }
+      }
+
+      /* 更新日期、星期與 24 小時制時間 */
+      function updateClock() {
+        var now = new Date();
+        var y = now.getFullYear();
+        var m = now.getMonth() + 1;
+        var d = now.getDate();
+        var w = WEEKDAYS[now.getDay()];
+
+        elDateText.textContent = y + "年" + m + "月" + d + "日 " + w;
+        elClockHM.textContent = pad2(now.getHours()) + ":" + pad2(now.getMinutes());
+
+        if (config.showSeconds) {
+          elClockSec.style.display = "inline-block";
+          elClockSec.textContent = pad2(now.getSeconds());
+        } else {
+          elClockSec.style.display = "none";
+        }
+      }
+
+      function setStatus(state) {
+        elStatusDot.className = "status-dot";
+        if (state === "offline") {
+          elStatusDot.className = "status-dot offline";
+        } else if (state === "error") {
+          elStatusDot.className = "status-dot error";
+        }
+      }
+
+      function convertTemp(tempC) {
+        if (typeof tempC !== "number" || isNaN(tempC)) return null;
+        if (config.unit === "F") {
+          return Math.round((tempC * 9) / 5 + 32);
+        }
+        return Math.round(tempC);
+      }
+
+      /* 天氣代碼轉繁體中文描述與圖示 */
+      function getWeatherMeta(code) {
+        if (code === 0) return { label: "晴天", icon: "sun" };
+        if (code === 1 || code === 2) return { label: "多雲", icon: "partly" };
+        if (code === 3) return { label: "陰天", icon: "cloud" };
+        if (code === 45 || code === 48) return { label: "起霧", icon: "fog" };
+        if (code >= 51 && code <= 57) return { label: "毛毛雨", icon: "rain" };
+        if (code >= 61 && code <= 67) return { label: "雨天", icon: "rain" };
+        if (code >= 71 && code <= 77) return { label: "降雪", icon: "snow" };
+        if (code >= 80 && code <= 82) return { label: "陣雨", icon: "rain" };
+        if (code >= 95) return { label: "雷雨", icon: "storm" };
+        return { label: "多雲時陰", icon: "cloud" };
+      }
+
+      function renderWeatherIcon(type) {
+        var svg = "";
+        if (type === "sun") {
+          svg = '<circle cx="32" cy="32" r="12"></circle>' +
+                '<line x1="32" y1="6" x2="32" y2="14"></line>' +
+                '<line x1="32" y1="50" x2="32" y2="58"></line>' +
+                '<line x1="6" y1="32" x2="14" y2="32"></line>' +
+                '<line x1="50" y1="32" x2="58" y2="32"></line>' +
+                '<line x1="13.6" y1="13.6" x2="19.3" y2="19.3"></line>' +
+                '<line x1="44.7" y1="44.7" x2="50.4" y2="50.4"></line>' +
+                '<line x1="50.4" y1="13.6" x2="44.7" y2="19.3"></line>' +
+                '<line x1="19.3" y1="44.7" x2="13.6" y2="50.4"></line>';
+        } else if (type === "partly") {
+          svg = '<circle cx="24" cy="24" r="9"></circle>' +
+                '<path d="M24 44h21a9 9 0 0 0 0-18 12 12 0 0 0-23-3"></path>';
+        } else if (type === "rain") {
+          svg = '<path d="M18 38h28a9 9 0 0 0 0-18 13 13 0 0 0-25-3 8 8 0 0 0-3 15"></path>' +
+                '<line x1="22" y1="46" x2="19" y2="55"></line>' +
+                '<line x1="32" y1="46" x2="29" y2="55"></line>' +
+                '<line x1="42" y1="46" x2="39" y2="55"></line>';
+        } else if (type === "storm") {
+          svg = '<path d="M18 36h28a9 9 0 0 0 0-18 13 13 0 0 0-25-3 8 8 0 0 0-3 15"></path>' +
+                '<polyline points="34 38 27 49 35 49 29 59"></polyline>';
+        } else if (type === "snow") {
+          svg = '<path d="M18 38h28a9 9 0 0 0 0-18 13 13 0 0 0-25-3 8 8 0 0 0-3 15"></path>' +
+                '<circle cx="23" cy="49" r="2"></circle>' +
+                '<circle cx="32" cy="53" r="2"></circle>' +
+                '<circle cx="41" cy="49" r="2"></circle>';
+        } else if (type === "fog") {
+          svg = '<line x1="12" y1="24" x2="52" y2="24"></line>' +
+                '<line x1="16" y1="33" x2="48" y2="33"></line>' +
+                '<line x1="12" y1="42" x2="52" y2="42"></line>';
+        } else {
+          svg = '<path d="M18 44h28a9 9 0 0 0 0-18 13 13 0 0 0-25-3 8 8 0 0 0-3 15"></path>';
+        }
+        elWeatherIcon.innerHTML = svg;
+      }
+
+      /* 空氣品質等級換算 */
+      function getAqiInfo(aqi) {
+        if (typeof aqi !== "number" || isNaN(aqi)) {
+          return { label: "無資料", badge: "--", color: "rgba(255,255,255,0.65)" };
+        }
+        if (aqi <= 50) return { label: "良好", badge: "空氣清新", color: "#4cd964" };
+        if (aqi <= 100) return { label: "普通", badge: "尚可接受", color: "#ffd60a" };
+        if (aqi <= 150) return { label: "敏感族群不健康", badge: "注意防護", color: "#ff9f0a" };
+        if (aqi <= 200) return { label: "不健康", badge: "減少外出", color: "#ff453a" };
+        if (aqi <= 300) return { label: "非常不健康", badge: "避免戶外", color: "#bf5af2" };
+        return { label: "危害", badge: "緊閉門窗", color: "#ff2d55" };
+      }
+
+      function fetchJson(url, callback) {
+        try {
+          var xhr = new XMLHttpRequest();
+          xhr.open("GET", url, true);
+          xhr.timeout = 12000;
+          xhr.onreadystatechange = function () {
+            if (xhr.readyState === 4) {
+              if (xhr.status >= 200 && xhr.status < 300) {
+                try {
+                  callback(null, JSON.parse(xhr.responseText));
+                } catch (e) {
+                  callback(e, null);
+                }
+              } else {
+                callback(new Error("HTTP " + xhr.status), null);
+              }
+            }
+          };
+          xhr.ontimeout = function () {
+            callback(new Error("Timeout"), null);
+          };
+          xhr.onerror = function () {
+            callback(new Error("Network error"), null);
+          };
+          xhr.send();
+        } catch (err) {
+          callback(err, null);
+        }
+      }
+
+      /* 抓取 Open-Meteo 天氣與空氣品質 */
+      function refreshEnvironmentData(callback) {
+        elLocationLabel.textContent = config.name;
+
+        var weatherUrl =
+          "https://api.open-meteo.com/v1/forecast?latitude=" +
+          encodeURIComponent(config.lat) +
+          "&longitude=" +
+          encodeURIComponent(config.lon) +
+          "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code&timezone=auto";
+
+        var aqiUrl =
+          "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" +
+          encodeURIComponent(config.lat) +
+          "&longitude=" +
+          encodeURIComponent(config.lon) +
+          "&current=us_aqi,pm2_5,pm10&timezone=auto";
+
+        var weatherDone = false;
+        var aqiDone = false;
+        var hasError = false;
+
+        function finishCheck() {
+          if (!weatherDone || !aqiDone) return;
+          var now = new Date();
+          elLastUpdateText.textContent = "上次更新：" + pad2(now.getHours()) + ":" + pad2(now.getMinutes());
+          if (hasError) {
+            setStatus(navigator.onLine === false ? "offline" : "error");
+          } else {
+            setStatus("ok");
+          }
+          if (typeof callback === "function") {
+            callback(!hasError);
+          }
+        }
+
+        fetchJson(weatherUrl, function (err, data) {
+          weatherDone = true;
+          if (err || !data || !data.current) {
+            hasError = true;
+            elWeatherDesc.textContent = "無法取得天氣";
+          } else {
+            var cur = data.current;
+            var t = convertTemp(cur.temperature_2m);
+            var feels = convertTemp(cur.apparent_temperature);
+            var hum = typeof cur.relative_humidity_2m === "number" ? Math.round(cur.relative_humidity_2m) : "--";
+            var meta = getWeatherMeta(cur.weather_code);
+
+            elTempValue.textContent = t !== null ? t + "°" : "--°";
+            elWeatherDesc.textContent = meta.label;
+            elWeatherSub.textContent = "體感 " + (feels !== null ? feels + "°" : "--°") + " · 濕度 " + hum + "%";
+            renderWeatherIcon(meta.icon);
+          }
+          finishCheck();
+        });
+
+        fetchJson(aqiUrl, function (err, data) {
+          aqiDone = true;
+          if (err || !data || !data.current) {
+            hasError = true;
+            elAqiLabel.textContent = "無法取得空品";
+            elAqiLabel.style.color = "rgba(255,255,255,0.65)";
+          } else {
+            var curAqi = data.current;
+            var aqiVal = typeof curAqi.us_aqi === "number" ? Math.round(curAqi.us_aqi) : null;
+            var pm25Val = typeof curAqi.pm2_5 === "number" ? curAqi.pm2_5.toFixed(1) : "--";
+            var pm10Val = typeof curAqi.pm10 === "number" ? curAqi.pm10.toFixed(1) : "--";
+            var info = getAqiInfo(aqiVal);
+
+            elAqiLabel.textContent = info.label;
+            elAqiLabel.style.color = info.color;
+            elAqiNum.textContent = "AQI " + (aqiVal !== null ? aqiVal : "--");
+            elAqiBadge.textContent = info.badge;
+            elPm25Text.textContent = "PM2.5：" + pm25Val + " µg/m³";
+            elPm10Text.textContent = "PM10：" + pm10Val + " µg/m³";
+          }
+          finishCheck();
+        });
+      }
+
+      /* 套用防烙印微幅位移 */
+      function applyPixelShift() {
+        if (!config.pixelShift) {
+          elViewport.style.transform = "translate3d(0, 0, 0)";
+          elViewport.style.webkitTransform = "translate3d(0, 0, 0)";
+          return;
+        }
+        var offsets = [
+          [0, 0],
+          [8, 5],
+          [-6, 9],
+          [-9, -6],
+          [7, -8]
+        ];
+        shiftStep = (shiftStep + 1) % offsets.length;
+        var transformVal = "translate3d(" + offsets[shiftStep][0] + "px, " + offsets[shiftStep][1] + "px, 0)";
+        elViewport.style.transform = transformVal;
+        elViewport.style.webkitTransform = transformVal;
+      }
+
+      /* 重新啟動定時更新 */
+      function restartFetchTimer() {
+        if (fetchTimer) {
+          clearInterval(fetchTimer);
+        }
+        fetchTimer = setInterval(function () {
+          refreshEnvironmentData();
+        }, config.refreshMinutes * 60 * 1000);
+      }
+
+      function openModal() {
+        elCityNameInput.value = config.name;
+        elLatInput.value = config.lat;
+        elLonInput.value = config.lon;
+        elUnitSelect.value = config.unit;
+        elRefreshIntervalSelect.value = String(config.refreshMinutes);
+        elSecondsSelect.value = config.showSeconds ? "1" : "0";
+        elPixelShiftSelect.value = config.pixelShift ? "1" : "0";
+        elModalMsg.textContent = "";
+        elSettingsModal.className = "modal-backdrop open";
+      }
+
+      function closeModal() {
+        elSettingsModal.className = "modal-backdrop";
+      }
+
+      elSettingsBtn.addEventListener("click", openModal);
+      elCloseModalBtn.addEventListener("click", closeModal);
+
+      elSettingsModal.addEventListener("click", function (e) {
+        if (e.target === elSettingsModal) {
+          closeModal();
+        }
+      });
+
+      elGeoBtn.addEventListener("click", function () {
+        if (!navigator.geolocation) {
+          elModalMsg.textContent = "此裝置不支援定位功能。";
+          return;
+        }
+        elModalMsg.textContent = "正在取得目前定位...";
+        navigator.geolocation.getCurrentPosition(
+          function (pos) {
+            elLatInput.value = pos.coords.latitude.toFixed(4);
+            elLonInput.value = pos.coords.longitude.toFixed(4);
+            elModalMsg.textContent = "已填入目前座標，請按「儲存設定」。";
+          },
+          function () {
+            elModalMsg.textContent = "定位失敗，請手動輸入經緯度。";
+          },
+          { enableHighAccuracy: false, timeout: 10000 }
+        );
+      });
+
+      elRefreshBtn.addEventListener("click", function () {
+        elModalMsg.textContent = "正在更新天氣與空氣品質...";
+        refreshEnvironmentData(function (ok) {
+          elModalMsg.textContent = ok ? "已更新完成。" : "更新失敗，請檢查網路連線。";
+        });
+      });
+
+      elSaveBtn.addEventListener("click", function () {
+        var lat = parseFloat(elLatInput.value);
+        var lon = parseFloat(elLonInput.value);
+        if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+          elModalMsg.textContent = "請輸入有效的緯度（-90 到 90）與經度（-180 到 180）。";
+          return;
+        }
+
+        var interval = parseInt(elRefreshIntervalSelect.value, 10);
+        if ([10, 15, 30, 60].indexOf(interval) === -1) {
+          interval = 15;
+        }
+
+        config.name = (elCityNameInput.value || "").replace(/^\s+|\s+$/g, "") || DEFAULT_CONFIG.name;
+        config.lat = lat;
+        config.lon = lon;
+        config.unit = elUnitSelect.value === "F" ? "F" : "C";
+        config.refreshMinutes = interval;
+        config.showSeconds = elSecondsSelect.value === "1";
+        config.pixelShift = elPixelShiftSelect.value === "1";
+
+        saveConfig();
+        updateClock();
+        applyPixelShift();
+        restartFetchTimer();
+
+        elModalMsg.textContent = "已儲存，正在重新整理...";
+        refreshEnvironmentData(function (ok) {
+          elModalMsg.textContent = ok ? "設定已生效。" : "已儲存，但網路更新失敗。";
+          if (ok) {
+            setTimeout(closeModal, 600);
+          }
+        });
+      });
+
+      window.addEventListener("online", function () {
+        setStatus("ok");
+        refreshEnvironmentData();
+      });
+
+      window.addEventListener("offline", function () {
+        setStatus("offline");
+      });
+
+      /* 啟動時鐘、氣象定時器與防烙印位移 */
+      updateClock();
+      setInterval(updateClock, 1000);
+
+      refreshEnvironmentData();
+      restartFetchTimer();
+      shiftTimer = setInterval(applyPixelShift, SHIFT_INTERVAL_MS);
+    })();
+  </script>
+</body>
+</html>
